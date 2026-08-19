@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>JPC Fleet Operations - Universal Mobile Log</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; color: #1a202c; padding: 15px; max-width: 700px; margin: 0 auto; font-size: 12pt; }
+        
+        /* Brand Header Layout */
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid #1a202c; padding-bottom: 15px; margin-bottom: 20px; gap: 15px; }
+        .header-text { display: flex; flex-direction: column; }
+        .title { font-size: 24pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.1; }
+        .subtitle { color: #dd6b20; font-weight: bold; font-size: 14pt; margin-top: 5px; }
+        
+        /* Fixed Sizing Scale: Forces the logo to look substantial and uniform on desktops */
+        .logo-img { width: 220px; height: auto; max-height: 85px; object-fit: contain; }
+
+        .grid-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; background: #f7fafc; padding: 15px; border: 2px solid #cbd5e0; border-radius: 6px; }
+        .form-group { display: flex; flex-direction: column; }
+        label { font-weight: bold; font-size: 10pt; text-transform: uppercase; color: #2d3748; margin-bottom: 6px; }
+        input[type="text"], input[type="number"], select, textarea { padding: 12px; border: 2px solid #4a5568; border-radius: 6px; font-size: 12pt; width: 100%; box-sizing: border-box; font-weight: bold; }
+        .section-title { background: #1a202c; color: white; padding: 10px; font-weight: bold; text-transform: uppercase; margin-top: 25px; margin-bottom: 15px; font-size: 12pt; letter-spacing: 1px; }
+        
+        .item-row { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #cbd5e0; border-radius: 6px; padding: 15px; margin-bottom: 12px; background: #ffffff; gap: 10px; }
+        .item-text { grid-column: span 2; font-size: 12pt; margin-bottom: 5px; }
+        
+        .radio-selector { display: flex; gap: 10px; width: 100%; grid-column: span 2; }
+        .radio-label { flex: 1; text-align: center; font-weight: bold; font-size: 12pt; padding: 14px; border: 2px solid #718096; border-radius: 6px; cursor: pointer; background: #edf2f7; text-transform: uppercase; color: #2d3748; }
+        .radio-selector input[type="radio"] { display: none; }
+        
+        .radio-selector input[value="Pass"]:checked + .radio-label { background: #2f855a !important; color: white !important; border-color: #22543d !important; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #2f855a; }
+        .radio-selector input[value="Fail"]:checked + .radio-label { background: #c53030 !important; color: white !important; border-color: #742a2a !important; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #c53030; }
+        
+        .damage-map-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 15px 0; }
+        .zone-btn { padding: 18px 10px; border: 3px solid #4a5568; background: #ffffff; font-weight: bold; text-align: center; border-radius: 6px; cursor: pointer; font-size: 12pt; color: #1a202c; text-transform: uppercase; }
+        .zone-btn.damaged { background: #9b2c2c !important; border-color: #742a2a !important; color: #ffffff !important; box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #9b2c2c; }
+        
+        .status-banner { display: none; padding: 15px; font-weight: bold; text-align: center; margin-bottom: 15px; border-radius: 6px; font-size: 13pt; }
+        .success { background: #c6f6d5; color: #22543d; border: 2px solid #38a169; display: block; }
+        .sending { background: #feebc8; color: #744210; border: 2px solid #dd6b20; display: block; }
+
+        .btn-submit { background: #dd6b20; color: white; border: none; padding: 18px; font-size: 14pt; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; margin-top: 25px; text-transform: uppercase; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-print-only { display: none; background: #4a5568; color: white; border: none; padding: 14px; font-size: 12pt; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 15px; width: 100%; text-transform: uppercase; }
+
+        .locked input, .locked select, .locked textarea, .locked .zone-btn, .locked .radio-label { pointer-events: none; opacity: 0.6; background: #edf2f7; }
+        .locked .btn-submit { display: none; }
+        .locked .btn-print-only { display: block; }
+        @media print { .header { display: flex !important; } }
+    </style>
+</head>
+<body>
+
+    <div id="statusNotice" class="status-banner"></div>
+
+    <div class="header">
+        <div class="header-text">
+            <div class="title">JPC Fleet Operations</div>
+            <div class="subtitle">Secure Monthly Fleet Walkaround Log</div>
+        </div>
+        <img class="logo-img" src="JPC Main Logo.png" alt="JPC Logo">
+    </div>
+
+    <form id="inspectionForm" action="https://formspree.io/f/mbdndgan" method="POST">
+        <div class="grid-meta">
+            <div class="form-group">
+                <label>Driver Name</label>
+                <input type="text" name="Driver Name" id="driverName" required placeholder="Employee Name">
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="text" name="Date" id="logDate" required readonly>
+            </div>
+            <div class="form-group">
+                <label>Vehicle Configuration</label>
+                <select name="Vehicle Type" id="vehicleType" onchange="toggleVehicleConfig()" required>
+                    <option value="pickup">Pickup Truck</option>
+                    <option value="transit">Ford Transit / Cargo Van</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Unit / Fleet #</label>
+                <input type="text" name="Unit Number" id="unitNum" required placeholder="e.g., 2016">
+            </div>
+            <div class="form-group" style="grid-column: span 2;">
+                <label>Current Odometer Reading</label>
+                <input type="number" name="Odometer Mileage" id="odometer" required placeholder="Enter mileage">
+            </div>
+        </div>
+
+        <div class="section-title">1. Visual Safety Checklist</div>
+        <div id="checklistContainer"></div>
+
+        <div class="section-title">2. Visual Damage Mapping Diagram</div>
+        <p style="font-size: 11pt; color:#4a5568; font-style:italic; margin-bottom: 10px; font-weight: bold;">Tap any box below that has a new dent or deep scratch (turns DARK RED):</p>
+        
+        <div class="damage-map-grid">
+            <div class="zone-btn" id="zone_front" onclick="toggleZone('zone_front', 'Front Grille/Bumper')">Front Bumper</div>
+            <div class="zone-btn" id="zone_df" onclick="toggleZone('zone_df', 'Driver Front Quarter')">Driver Front</div>
+            <div class="zone-btn" id="zone_pf" onclick="toggleZone('zone_pf', 'Passenger Front Quarter')">Passenger Front</div>
+            <div class="zone-btn" id="zone_dr" onclick="toggleZone('zone_dr', 'Driver Rear Side')">Driver Rear</div>
+            <div class="zone-btn" id="zone_pr" onclick="toggleZone('zone_pr', 'Passenger Rear Side')">Passenger Rear</div>
+            <div class="zone-btn" id="zone_rear" onclick="toggleZone('zone_rear', 'Rear Door/Tailgate')">Rear Gate/Tailgate</div>
+            <div class="zone-btn" id="zone_roof" onclick="toggleZone('zone_roof', 'Roofline/Racks')">Roof/Ladder Racks</div>
+        </div>
+        
+        <input type="hidden" name="Identified Damage Zones" id="hiddenDamageInput">
+        <input type="hidden" name="Compiled Full Checklist Summary" id="hiddenChecklistInput">
+
+        <div class="section-title">3. Damage & Performance Notes</div>
+        <div class="form-group">
+            <label>Notes on mechanical sounds, alerts, or details of marked items:</label>
+            <textarea name="Notes" id="notes" rows="3" placeholder="Describe issues here..."></textarea>
+        </div>
+
+        <div class="section-title">4. Sign-Off Authorization</div>
+        <div class="form-group">
+            <label>Type Full name to authorize submission</label>
+            <input type="text" name="Digital Signature" id="signature" required placeholder="Type Name to Sign">
+        </div>
+
+        <button type="button" class="btn-submit" onclick="submitDualRouteReport()">Submit & Lock Report</button>
+        <button type="button" class="btn-print-only" onclick="window.print()">Print / Save PDF Copy</button>
+    </form>
+
+    <script>
+        const pickupChecks = ["Tires & Lug Nuts", "Exterior Lights & Blinkers", "Windshield & Mirrors", "Truck Bed & Towing Hookups", "Under-Hood Fluids"];
+        const transitChecks = ["Heavy-Duty Tires", "Exterior Lighting Assembly", "Extended Mirror Blind Spots", "High-Top Roof Profile", "Cargo Sliding Side Doors"];
+
+        let damagedZones = [];
+        let activeChecklistNames = [];
+
+        function toggleVehicleConfig() {
+            const type = document.getElementById("vehicleType").value;
+            const container = document.getElementById("checklistContainer");
+            const roofBtn = document.getElementById("zone_roof");
+            container.innerHTML = "";
+            
+            roofBtn.style.display = type === "pickup" ? "none" : "block";
+            const currentList = type === "pickup" ? pickupChecks : transitChecks;
+            activeChecklistNames = [];
+
+            currentList.forEach((item, idx) => {
+                activeChecklistNames.push(item);
+                container.innerHTML += `
+                    <div class="item-row">
+                        <div class="item-text"><strong>${item}</strong></div>
+                        <div class="radio-selector">
+                            <input type="radio" id="pass_${idx}" name="check_${idx}" value="Pass" checked>
+                            <label for="pass_${idx}" class="radio-label">PASS (OK)</label>
+                            
+                            <input type="radio" id="fail_${idx}" name="check_${idx}" value="Fail">
+                            <label for="fail_${idx}" class="radio-label">FAIL (BAD)</label>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleZone(elementId, zoneName) {
+            const btn = document.getElementById(elementId);
+            if (btn.classList.contains("damaged")) {
+                btn.classList.remove("damaged");
+                damagedZones = damagedZones.filter(z => z !== zoneName);
+            } else {
+                btn.classList.add("damaged");
+                damagedZones.push(zoneName);
+            }
+            document.getElementById("hiddenDamageInput").value = damagedZones.join(', ');
+        }
+
+        function compileTextReport() {
+            const driver = document.getElementById("driverName").value;
+            const date = document.getElementById("logDate").value;
+            const type = document.getElementById("vehicleType").value.toUpperCase();
+            const unit = document.getElementById("unitNum").value;
+            const odometer = document.getElementById("odometer").value;
+            const notes = document.getElementById("notes").value || "None reported.";
+            const sig = document.getElementById("signature").value;
+
+            let checklistSummary = "";
+            activeChecklistNames.forEach((name, idx) => {
+                const radios = document.getElementsByName(`check_${idx}`);
+                let status = "Pass";
+                for (let i = 0; i < radios.length; i++) {
+                    if (radios[i].checked) status = radios[i].value;
+                }
+                checklistSummary += `${name.padEnd(30)} : [${status.toUpperCase()}]\n`;
+            });
+
+            let report = `========================================\n`;
+            report += `  MONTHLY FLEET VEHICLE INSPECTION REPORT\n`;
+            report += `========================================\n\n`;
+            report += `[VEHICLE & DRIVER METADATA]\n`;
+            report += `----------------------------------------\n`;
+            report += `Driver Profile   : ${driver}\n`;
+            report += `Date of Entry    : ${date}\n`;
+            report += `Fleet Unit #     : ${unit}\n`;
+            report += `Vehicle Category : ${type}\n`;
+            report += `Odometer Mileage : ${odometer} miles\n\n`;
+            
+            report += `[VISUAL SAFETY CHECKLIST STATUS]\n`;
+            report += `----------------------------------------\n`;
+            report += checklistSummary + `\n`;
+            
+            report += `[VISUAL DAMAGE DIAGRAM STATUS]\n`;
+            report += `----------------------------------------\n`;
+            report += `Damaged Zones Identified: ${damagedZones.length > 0 ? damagedZones.join(', ') : 'NONE - Vehicle Clean'}\n\n`;
+            
+            report += `[OPERATIONAL & MAINTENANCE NOTES]\n`;
+            report += `----------------------------------------\n`;
+            report += `${notes}\n\n`;
+            
+            report += `[LEGAL SIGN-OFF CERTIFICATION]\n`;
+            report += `----------------------------------------\n`;
+            report += `Signed By: ${sig}\n`;
+            report += `Status   : LOCKED, VERIFIED & SUBMITTED\n`;
+            report += `========================================\n\n`;
+            report += `INSTRUCTIONS: Please attach your vehicle damage photos to this message window before sending it to the front office!`;
+            return report;
+        }
+
+        function submitDualRouteReport() {
+            const form = document.getElementById("inspectionForm");
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const notice = document.getElementById("statusNotice");
+            notice.className = "status-banner sending";
+            notice.style.display = "block";
+            notice.innerText = "⏳ Archiving unalterable backup copy & preparing email application...";
+
+            document.body.classList.add("locked");
+            const fields = document.querySelectorAll("input, select, textarea");
+            fields.forEach(f => {
+                if(f.type === 'radio' || f.type === 'checkbox') f.disabled = true;
+                else f.readOnly = true;
+            });
+
+            let checklistSummary = "";
+            activeChecklistNames.forEach((name, idx) => {
+                const radios = document.getElementsByName(`check_${idx}`);
+                let val = "Pass";
+                if(radios[1] && radios[1].checked) val = "Fail";
+                checklistSummary += `${name}: [${val}] | `;
+            });
+            document.getElementById("hiddenChecklistInput").value = checklistSummary;
+
+            const data = new FormData(form);
+            fetch(form.action, {
+                method: form.method,
+                body: data,
+                headers: { 'Accept': 'application/json' }
+            }).finally(() => {
+                notice.className = "status-banner success";
+                notice.innerText = "🔒 Secure backup archived! Email opening. Please attach your field photos now.";
+                
+                const unit = document.getElementById("unitNum").value;
+                const reportContent = compileTextReport();
+                
+                const mailtoUrl = `mailto:john.britton@joepowellcarpentry.com?subject=Fleet%20Inspection%20Report%20-%20Unit%20${encodeURIComponent(unit)}&body=${encodeURIComponent(reportContent)}`;
+                
+                window.location.href = mailtoUrl;
+            });
+        }
+
+        document.getElementById("logDate").value = new Date().toISOString().split('T')[0];
+        toggleVehicleConfig();
+    </script>
+</body>
+</html>
